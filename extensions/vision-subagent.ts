@@ -4,14 +4,12 @@
 //   vLLM http://localhost:8000/v1 | LM Studio http://localhost:1234/v1
 //   openrouter https://openrouter.ai/api/v1 | openai https://api.openai.com/v1
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { config, sameModel } from "../lib/config.ts";
+import { config, sameModel, toUsage } from "../lib/config.ts";
 
-const VISION_AGENT = join(homedir(), ".pi", "agent", "agents", "vision.md");
 // Prompt shipped with the package (when installed via pi install): ../agents/vision.md
 const PACKAGE_AGENT = join(dirname(fileURLToPath(import.meta.url)), "..", "agents", "vision.md");
 const DEFAULT_PROMPT =
@@ -29,9 +27,9 @@ function readPrompt(p: string): string | undefined {
   return undefined;
 }
 
-// Resolution order: user override (~/.pi/agent/agents) → package prompt → built-in default
+// Resolution order: user override (<agent dir>/agents, follows PI_CODING_AGENT_DIR / --agent-dir) → package prompt → built-in default
 function systemPrompt(): string {
-  return readPrompt(VISION_AGENT) ?? readPrompt(PACKAGE_AGENT) ?? DEFAULT_PROMPT;
+  return readPrompt(join(getAgentDir(), "agents", "vision.md")) ?? readPrompt(PACKAGE_AGENT) ?? DEFAULT_PROMPT;
 }
 
 function callSignal(ctx: ExtensionContext, timeoutMs: number): AbortSignal {
@@ -40,7 +38,7 @@ function callSignal(ctx: ExtensionContext, timeoutMs: number): AbortSignal {
   return AbortSignal.any(sigs);
 }
 
-async function describe(data: string, mimeType: string, question: string, ctx: ExtensionContext): Promise<string> {
+async function describe(pi: ExtensionAPI, data: string, mimeType: string, question: string, ctx: ExtensionContext): Promise<string> {
   const { baseUrl, model, headers, timeoutMs } = config();
   if (!model) throw new Error(`VISION_MODEL is not set (server: ${baseUrl}) - e.g. export VISION_MODEL=qwen2.5vl:7b`);
   const res = await fetch(`${baseUrl}/chat/completions`, {
@@ -60,6 +58,9 @@ async function describe(data: string, mimeType: string, question: string, ctx: E
   });
   if (!res.ok) throw new Error(`vision ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const out = await res.json();
+  const usage = toUsage(out.usage);
+  // appendUsage exists since pi 1.8.0: older pi just skips the record
+  if (usage) pi.appendUsage?.({ kind: "vision", provider: new URL(baseUrl).host, model, usage });
   const text = out.choices?.[0]?.message?.content;
   if (!text) throw new Error("vision: empty response - does the model support images?");
   return text;
@@ -123,7 +124,7 @@ export default function (pi: ExtensionAPI) {
       // Sequential: local servers handle one request at a time, so each call gets its own timeout
       const parts: string[] = [];
       for (const [i, img] of images.entries()) {
-        parts.push(await describe(img.data, img.mimeType,
+        parts.push(await describe(pi, img.data, img.mimeType,
           `Image ${i + 1}/${images.length}: describe it very precisely (text, UI, code, visible errors).`, ctx));
       }
       return {
@@ -142,7 +143,7 @@ export default function (pi: ExtensionAPI) {
     const img = event.content.find((c): c is { type: "image"; data: string; mimeType: string } => c.type === "image");
     if (event.toolName !== "read" || !img || nativeVision(ctx)) return;
     try {
-      const text = await describe(img.data, img.mimeType,
+      const text = await describe(pi, img.data, img.mimeType,
         "Describe this image very precisely (text, UI, code, errors).", ctx);
       return { content: [{ type: "text", text: `[Vision: ${text}]` }] };
     } catch (e: any) {

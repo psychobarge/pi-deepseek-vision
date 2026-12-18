@@ -13,3 +13,16 @@ export function config() {
 // llama.cpp lists "./x.gguf", Ollama serves "x" as "x:latest"
 const norm = (id: string) => id.replace(/^\.\//, "").replace(/:latest$/i, "").toLowerCase();
 export const sameModel = (a: string, b: string) => norm(a) === norm(b);
+
+// OpenAI `usage` → pi Usage. Cost is 0: the price of an arbitrary vision server is unknown.
+export function toUsage(u: any) {
+  if (!u) return undefined;
+  const cacheRead = u.prompt_tokens_details?.cached_tokens ?? 0;
+  const input = (u.prompt_tokens ?? 0) - cacheRead; // pi counts cache reads apart from input
+  const output = u.completion_tokens ?? 0;
+  return {
+    input, output, cacheRead, cacheWrite: 0,
+    totalTokens: u.total_tokens ?? input + cacheRead + output,
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+  };
+}

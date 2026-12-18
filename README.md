@@ -84,7 +84,7 @@ DOCKER_ARGS=(-e PI_SKIP_VERSION_CHECK=1
 
 ### The vision prompt
 
-`agents/vision.md` is the system prompt sent to the vision model. Resolution order: user override (`~/.pi/agent/agents/vision.md`) → prompt shipped with the package → built-in default. Edit it to change how images are described.
+`agents/vision.md` is the system prompt sent to the vision model. Resolution order: user override (`~/.pi/agent/agents/vision.md`, or `agents/vision.md` under `PI_CODING_AGENT_DIR` / `--agent-dir`) → prompt shipped with the package → built-in default. Edit it to change how images are described.
 
 ## Development
 

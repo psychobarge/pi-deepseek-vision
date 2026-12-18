@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { config, sameModel } from "../lib/config.ts";
+import { config, sameModel, toUsage } from "../lib/config.ts";
 
 test("sameModel ignores ./ prefix, case and :latest", () => {
   assert.ok(sameModel("./qwen.gguf", "qwen.gguf"));
@@ -24,4 +24,12 @@ test("API key adds Authorization header", () => {
   assert.equal(config().headers.Authorization, "Bearer k");
   delete process.env.VISION_API_KEY;
   assert.equal(config().headers.Authorization, undefined);
+});
+
+test("toUsage maps OpenAI usage, splitting cached tokens", () => {
+  assert.equal(toUsage(undefined), undefined);
+  const u = toUsage({ prompt_tokens: 100, completion_tokens: 20, total_tokens: 120,
+    prompt_tokens_details: { cached_tokens: 30 } })!;
+  assert.deepEqual([u.input, u.cacheRead, u.output, u.totalTokens], [70, 30, 20, 120]);
+  assert.equal(toUsage({ prompt_tokens: 5, completion_tokens: 2 })!.totalTokens, 7);
 });
