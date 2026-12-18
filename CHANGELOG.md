@@ -6,7 +6,7 @@
   follows `PI_CODING_AGENT_DIR` and `--agent-dir` instead of always `~/.pi/agent`.
 - Add: vision calls are recorded with `pi.appendUsage({ kind: "vision" })` (pi >= 1.8.0),
   so their tokens show in the footer, `/session` and stats. Cost is 0 (server price unknown).
-- CI: tests run on GitHub Actions (Ubuntu, Node 22 and 24; macOS informative only).
+- CI: tests run on GitHub Actions (Ubuntu, Node 22 and 24).
 
 ## 0.1.0 - 2026-11-06
 

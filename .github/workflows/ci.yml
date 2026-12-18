@@ -15,14 +15,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
         node-version: ["22", "24"] # 22.18+ runs .ts tests without flags
-        include:
-          - os: macos-latest
-            node-version: "24"
-    runs-on: ${{ matrix.os }}
-    # GitHub's macOS runners are often unavailable: the Mac job informs, it doesn't block
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    # no macOS job: GitHub's macOS runners are often unavailable and the code has no OS-specific path
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
